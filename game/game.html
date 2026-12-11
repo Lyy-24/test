@@ -480,6 +480,11 @@
     }
     const sessionEmail = urlParams.get('email') || storedSession('email') || '';
     const sessionToken = urlParams.get('token') || storedSession('token') || '';
+    // 難度已不存 Sheet：由登入頁用網址帶入，或讀瀏覽器 localStorage
+    function storedDifficulty() {
+      try { return sessionEmail ? (localStorage.getItem('hs_difficulty_' + sessionEmail) || '') : ''; } catch (e) { return ''; }
+    }
+    const chosenDifficulty = urlParams.get('difficulty') || storedDifficulty() || '普通';
     let sessionInfo = null;      // validateSession 回傳：{name, bestSeconds, difficulty, ...}
     let isGuest = false;         // 本地測試、無 google 物件時為訪客模式
     let sessionChecked = false;  // 頁面載入時是否已驗證過
@@ -489,7 +494,7 @@
 
     // 難度倍率：簡單 0.8、普通 1、困難 1.25（只影響怨靈速度）
     function difficultyMultiplier() {
-      const d = sessionInfo && sessionInfo.difficulty;
+      const d = (sessionInfo && sessionInfo.difficulty) || chosenDifficulty;
       if (d === '簡單') return 0.8;
       if (d === '困難') return 1.25;
       return 1;
@@ -530,9 +535,10 @@
       }
       gsRun('validateSession', { email: sessionEmail, token: sessionToken },
         function (res) {
-          sessionInfo = res; sessionChecked = true; isGuest = false; updatePlayerPill();
+          sessionInfo = res; sessionInfo.difficulty = chosenDifficulty;
+          sessionChecked = true; isGuest = false; updatePlayerPill();
           applyDifficultyToGhost();
-          setLoginStatus('已登入：' + res.name + '（' + (res.difficulty || '普通') + '）　最佳：' + (res.bestSeconds == null ? '尚未逃脫' : res.bestSeconds + ' 秒'));
+          setLoginStatus('已登入：' + res.name + '（' + chosenDifficulty + '）　最佳：' + (res.bestSeconds == null ? '尚未逃脫' : res.bestSeconds + ' 秒'));
         },
         function (err) {
           sessionChecked = true; isGuest = true; updatePlayerPill();
@@ -927,7 +933,7 @@
       gameState = 'DEAD';
       saveResult('DEAD');
       closeAllModals();
-      const d = sessionInfo && sessionInfo.difficulty;
+      const d = (sessionInfo && sessionInfo.difficulty) || chosenDifficulty;
       const level = d === '簡單' ? 'easy' : d === '困難' ? 'hard' : 'normal';
       const js = document.getElementById('jumpscare');
       js.className = 'on ' + level;

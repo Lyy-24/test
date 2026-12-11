@@ -159,7 +159,9 @@
     <button class="btn btn-ghost" onclick="changeMyPassword()">修改密碼</button>
     <h3 style="margin:18px 0 4px;">我的紀錄</h3>
     <div id="my-history" class="small">載入中…</div>
-    <button class="btn btn-red" onclick="deleteMyAccount()">刪除帳號</button>
+    <label>刪除帳號（無法復原：輸入密碼後按刪除，再按一次確認）</label>
+    <input id="in-delete-pw" type="password" placeholder="請輸入密碼確認刪除帳號" />
+    <button class="btn btn-red" id="btn-delete-account" onclick="deleteMyAccount(this)">刪除帳號</button>
     <div id="settings-msg" class="msg"></div>
     <button class="btn btn-ghost" onclick="hidePanels()">返回主選單</button>
   </div>
@@ -248,15 +250,19 @@ function enterMenu(info) {
   $('btn-back-main').classList.add('hidden');
   $('welcome').textContent = '歡迎回來，' + (info.name || session.name) + '　最佳：' +
     (info.bestSeconds == null ? '尚未逃脫' : info.bestSeconds + ' 秒');
-  if (info.difficulty) $('sel-difficulty').value = info.difficulty;
+  $('sel-difficulty').value = localDifficulty() || info.difficulty || '普通';
   $('my-stats').textContent = '最佳秒數：' + (info.bestSeconds == null ? '—' : info.bestSeconds + ' 秒') +
     '　總局數：' + (info.totalGames || 0) + '　總秒數：' + (info.totalSeconds || 0);
+}
+function localDifficulty() {
+  try { return session ? (localStorage.getItem('hs_difficulty_' + session.email) || '') : ''; } catch (e) { return ''; }
 }
 function startGame() {
   if (!session) { alert('請先登入再開始遊戲。'); return; }
   // 獨立站：直接開本站 game.html，Session 用網址參數帶過去
   //（game.html 也會讀 localStorage/sessionStorage 的 hs_session 備援）。
-  location.href = 'game.html?email=' + encodeURIComponent(session.email) + '&token=' + encodeURIComponent(session.token);
+  location.href = 'game.html?email=' + encodeURIComponent(session.email) + '&token=' + encodeURIComponent(session.token) +
+    '&difficulty=' + encodeURIComponent(localDifficulty() || $('sel-difficulty').value || '普通');
 }
 function showPanel(which) {
   hidePanels();
@@ -295,33 +301,53 @@ function loadHistory() {
       $('my-history').innerHTML = '<table><tr><th>時間</th><th>結果</th><th>秒數</th><th></th></tr>' +
         res.list.map(function (r) {
           return '<tr><td>' + r.time + '</td><td>' + (r.result === 'WIN' ? '逃脫' : '死亡') + '</td><td>' + (r.result === 'WIN' ? r.seconds : '—') + '</td>' +
-            '<td><button class="del-btn" onclick="deleteRecord(\'' + r.time + '\')">刪除</button></td></tr>';
+            '<td><button class="del-btn" onclick="deleteRecord(this, ' + (r.row || 0) + ', \'' + r.time + '\')">刪除</button></td></tr>';
         }).join('') + '</table>';
     },
     function (e) { $('my-history').textContent = '載入失敗：' + e.message; });
 }
-function deleteRecord(time) {
-  if (!confirm('確定刪除這筆紀錄嗎？')) return;
-  run('deleteMyRecord', { email: session.email, token: session.token, time: time },
-    function () { loadHistory(); },
-    function (e) { msg('settings-msg', e.message); });
+function deleteRecord(btn, row, time) {
+  // 不用 confirm()：Apps Script 的 iframe 會擋彈窗，點了像沒反應。改頁面內兩段確認。
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.textContent = '確定刪除？';
+    setTimeout(function () { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = '刪除'; } }, 4000);
+    return;
+  }
+  btn.disabled = true; btn.textContent = '刪除中…';
+  run('deleteMyRecord', { email: session.email, token: session.token, row: row, time: time },
+    function () { msg('settings-msg', '紀錄已刪除', true); loadHistory(); },
+    function (e) { btn.disabled = false; delete btn.dataset.armed; btn.textContent = '刪除'; msg('settings-msg', e.message); });
 }
 function saveDifficulty() {
-  run('updateSettings', { email: session.email, token: session.token, difficulty: $('sel-difficulty').value },
-    function (res) { msg('settings-msg', res.message || '難度已儲存', true); },
+  const diff = $('sel-difficulty').value;
+  run('updateSettings', { email: session.email, token: session.token, difficulty: diff },
+    function (res) {
+      try { localStorage.setItem('hs_difficulty_' + session.email, diff); } catch (e) {}
+      msg('settings-msg', res.message || '難度已儲存', true);
+    },
     function (e) { msg('settings-msg', e.message); });
 }
 function changeMyPassword() {
   run('changePassword', { email: session.email, token: session.token, oldPassword: $('in-old-pw').value, newPassword: $('in-new-pw').value },
-    function (res) { msg('settings-msg', res.message || '密碼已修改', true); $('in-old-pw').value = ''; $('in-new-pw').value = ''; },
+    function (res) {
+      msg('settings-msg', res.message || '密碼已修改', true); $('in-old-pw').value = ''; $('in-new-pw').value = '';
+      if (res.token && session) { session.token = res.token; saveSession(session, !!localStorage.getItem('hs_session')); }
+    },
     function (e) { msg('settings-msg', e.message); });
 }
-function deleteMyAccount() {
-  const pw = prompt('刪除帳號無法復原，請輸入密碼確認：');
-  if (pw === null) return;
+function deleteMyAccount(btn) {
+  // 不用 prompt()：Apps Script 的 iframe 會擋彈窗，點了像沒反應。改頁面內輸入密碼＋兩段確認。
+  const pw = $('in-delete-pw').value;
+  if (!pw) { msg('settings-msg', '請先輸入密碼，再按刪除帳號'); $('in-delete-pw').focus(); return; }
+  if (!btn.dataset.armed) {
+    btn.dataset.armed = '1'; btn.textContent = '確定刪除帳號？再按一次（無法復原）';
+    setTimeout(function () { if (btn.isConnected) { delete btn.dataset.armed; btn.textContent = '刪除帳號'; } }, 5000);
+    return;
+  }
+  btn.disabled = true; btn.textContent = '刪除中…';
   run('deleteAccount', { email: session.email, token: session.token, password: pw },
     function () { clearSession(); location.reload(); },
-    function (e) { msg('settings-msg', e.message); });
+    function (e) { btn.disabled = false; delete btn.dataset.armed; btn.textContent = '刪除帳號'; msg('settings-msg', e.message); });
 }
 function logout() {
   if (session) run('logoutUser', { email: session.email, token: session.token }, function () {}, function () {});
