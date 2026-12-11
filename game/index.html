@@ -1,0 +1,357 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>廢棄校舍</title>
+<style>
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+    color: #e5e7eb;
+    background:
+      radial-gradient(ellipse at 70% 30%, rgba(120, 20, 20, 0.22), transparent 55%),
+      radial-gradient(ellipse at 20% 80%, rgba(80, 20, 120, 0.18), transparent 50%),
+      linear-gradient(180deg, #0b0d10 0%, #14181d 45%, #0a0c0e 100%);
+    min-height: 100vh;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 24px 16px;
+  }
+  /* 走廊氛圍：左右牆面＋地板透視線，純 CSS，不用截圖 */
+  body::before {
+    content: ""; position: fixed; inset: 0; pointer-events: none; opacity: 0.5;
+    background:
+      linear-gradient(90deg, rgba(0,0,0,0.65) 0%, transparent 18%, transparent 82%, rgba(0,0,0,0.65) 100%),
+      repeating-linear-gradient(90deg, transparent 0 118px, rgba(255,255,255,0.03) 118px 120px);
+  }
+  .ghost-figure {
+    position: fixed; right: 12%; top: 38%; font-size: 90px; opacity: 0.55;
+    filter: drop-shadow(0 0 18px rgba(220,38,38,0.45)); pointer-events: none;
+    animation: sway 6s ease-in-out infinite alternate;
+  }
+  @keyframes sway { from { transform: translateY(0); } to { transform: translateY(-10px); } }
+  h1.title {
+    font-size: 64px; letter-spacing: 18px; margin: 0 0 28px; text-align: center;
+    color: #d8cfc0; font-weight: 900;
+    text-shadow: 0 0 2px #7f1d1d, 3px 3px 0 rgba(120,10,10,0.55), 0 0 28px rgba(220,38,38,0.35);
+  }
+  .card {
+    position: relative; z-index: 2; width: 100%; max-width: 420px;
+    background: rgba(18, 22, 28, 0.92); border: 1px solid #3f444e; border-radius: 12px;
+    padding: 22px; box-shadow: 0 20px 50px rgba(0,0,0,0.8);
+  }
+  .card h2 { margin: 0 0 16px; text-align: center; font-size: 20px; color: #f8fafc; }
+  label { display: block; font-size: 14px; margin: 12px 0 6px; color: #d1d5db; }
+  input, select {
+    width: 100%; padding: 10px 12px; border-radius: 8px; border: 1px solid #4b5563;
+    background: #0b0f16; color: #f8fafc; font-size: 14px; outline: none;
+  }
+  input:focus, select:focus { border-color: #dc2626; }
+  .btn {
+    width: 100%; padding: 12px; margin-top: 18px; border: none; border-radius: 8px;
+    font-size: 16px; font-weight: 800; cursor: pointer;
+    background: linear-gradient(180deg, #f3f4f6, #d1d5db); color: #7f1d1d;
+  }
+  .btn:hover { filter: brightness(1.08); }
+  .btn-red { background: #b91c1c; color: #fff; }
+  .btn-ghost { background: #334155; color: #e2e8f0; margin-top: 10px; }
+  .row { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; font-size: 13px; color: #9ca3af; }
+  .row a, .link { color: #fca5a5; cursor: pointer; text-decoration: underline; background: none; border: none; font-size: 13px; padding: 0; }
+  .msg { min-height: 20px; margin-top: 10px; font-size: 13px; text-align: center; }
+  .msg.err { color: #f87171; } .msg.ok { color: #34d399; }
+  .menu { display: flex; flex-direction: column; gap: 4px; align-items: center; }
+  .menu button {
+    background: none; border: none; color: #e5e7eb; font-size: 22px; letter-spacing: 6px;
+    padding: 10px 20px; cursor: pointer; font-family: inherit;
+  }
+  .menu button:hover { color: #f87171; text-shadow: 0 0 18px rgba(220,38,38,0.6); }
+  .hidden { display: none !important; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { border-bottom: 1px solid #334155; padding: 6px 4px; text-align: left; }
+  th { color: #fca5a5; }
+  .small { font-size: 12px; color: #9ca3af; line-height: 1.7; }
+  .del-btn { background: none; border: 1px solid #ef4444; color: #fca5a5; border-radius: 6px; padding: 2px 8px; cursor: pointer; font-size: 12px; }
+  .back { margin-top: 18px; background: rgba(15,23,42,0.85); border: 1px solid #475569; color: #e2e8f0; border-radius: 8px; padding: 9px 18px; cursor: pointer; position: relative; z-index: 2; }
+  .note { font-size: 11px; color: #f87171; text-align: center; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="ghost-figure" aria-hidden="true">👻</div>
+<h1 class="title">廢棄校舍</h1>
+
+<!-- 登入 / 註冊 -->
+<div id="auth-card" class="card">
+  <h2 id="auth-title">帳號登入</h2>
+  <div id="auth-form">
+    <div id="field-name">
+      <label>名稱 / Name</label>
+      <input id="in-name" type="text" placeholder="請輸入使用者名稱" autocomplete="name" />
+    </div>
+    <label>帳號 / Email</label>
+    <input id="in-email" type="email" placeholder="請輸入帳號" autocomplete="email" />
+    <label>密碼 / Password</label>
+    <input id="in-password" type="password" placeholder="請輸入密碼" autocomplete="current-password" />
+    <div id="field-confirm" class="hidden">
+      <label>確認密碼</label>
+      <input id="in-confirm" type="password" placeholder="請再輸入一次密碼" autocomplete="new-password" />
+    </div>
+    <button class="btn" id="btn-submit" onclick="submitAuth()">登入</button>
+    <div class="row">
+      <span><a onclick="showForgot()">忘記密碼？</a></span>
+      <label style="margin:0;display:flex;gap:6px;align-items:center;"><input id="in-remember" type="checkbox" style="width:auto;" /> 記住我</label>
+    </div>
+    <div class="row" style="justify-content:center;">
+      <span id="switch-text">還沒有帳號？<a onclick="toggleMode()">點此註冊</a></span>
+    </div>
+    <div id="auth-msg" class="msg"></div>
+    <p class="note">Demo 版：忘記密碼不會寄信，輸入 Email＋新密碼即可重設。</p>
+  </div>
+  <div id="forgot-form" class="hidden">
+    <label>帳號 / Email</label>
+    <input id="in-f-email" type="email" placeholder="請輸入註冊的 Email" />
+    <label>新密碼</label>
+    <input id="in-f-password" type="password" placeholder="新密碼至少 6 碼" />
+    <button class="btn btn-red" onclick="submitForgot()">重設密碼</button>
+    <button class="btn btn-ghost" onclick="showForgot(false)">返回登入</button>
+    <div id="forgot-msg" class="msg"></div>
+  </div>
+</div>
+
+<!-- 主選單 -->
+<div id="menu-card" class="card hidden" style="max-width:480px;background:transparent;border:none;box-shadow:none;">
+  <div class="menu">
+    <div class="small" id="welcome" style="margin-bottom:10px;"></div>
+    <button onclick="startGame()">開始遊戲</button>
+    <button onclick="showPanel('rules')">規則說明</button>
+    <button onclick="showPanel('settings')">設定</button>
+    <button onclick="showPanel('rank')">排行榜</button>
+    <button onclick="logout()">離開遊戲</button>
+  </div>
+  <div id="panel-rules" class="card hidden" style="margin-top:16px;text-align:left;">
+    <h2>規則說明</h2>
+    <p class="small">
+      你是一名留校晚自習的高中生，被困在廢棄教室內。<br>
+      ① 調查發光的課桌椅，解開混亂迷宮取得鑰匙<br>
+      ② 帶鑰匙開啟生鏽保險箱，取得特殊紫光<br>
+      ③ 按 Q 開啟紫光，照出 4 個符號（@ # $ %）各配的數字；再到筆記桌查看本局的符號排列順序<br>
+      ④ 依照筆記桌的符號順序，在右下角大門輸入 4 位數字逃生。<br><br>
+      移動：WASD 或方向鍵；F：手電筒開關；Q：紫光開關；E：調查。<br>
+      注意：手電筒照到紅衣學姊會觸發「憤怒暴走」，請立刻移開光線或關燈！<br>
+      怨靈平時隨機遊蕩，每 5～10 秒會感應你的位置並逼近。<br>
+      警告：被怨靈抓到會觸發 Jumpscare 驚嚇畫面與音效（簡單較輕、困難最強），請注意音量！
+    </p>
+    <button class="btn btn-ghost" onclick="hidePanels()">返回主選單</button>
+  </div>
+  <div id="panel-settings" class="card hidden" style="margin-top:16px;text-align:left;">
+    <h2>設定</h2>
+    <div id="my-stats" class="small"></div>
+    <label>難度（會影響怨靈速度：簡單 0.8 倍、普通 1 倍、困難 1.25 倍）</label>
+    <select id="sel-difficulty">
+      <option value="簡單">簡單</option>
+      <option value="普通">普通</option>
+      <option value="困難">困難</option>
+    </select>
+    <button class="btn btn-ghost" onclick="saveDifficulty()">儲存難度</button>
+    <label>修改密碼</label>
+    <input id="in-old-pw" type="password" placeholder="舊密碼" />
+    <input id="in-new-pw" type="password" placeholder="新密碼（至少 6 碼）" style="margin-top:8px;" />
+    <button class="btn btn-ghost" onclick="changeMyPassword()">修改密碼</button>
+    <h3 style="margin:18px 0 4px;">我的紀錄</h3>
+    <div id="my-history" class="small">載入中…</div>
+    <button class="btn btn-red" onclick="deleteMyAccount()">刪除帳號</button>
+    <div id="settings-msg" class="msg"></div>
+    <button class="btn btn-ghost" onclick="hidePanels()">返回主選單</button>
+  </div>
+  <div id="panel-rank" class="card hidden" style="margin-top:16px;">
+    <h2>排行榜（最快逃脫前 10 名）</h2>
+    <div id="rank-list" class="small">載入中…</div>
+    <button class="btn btn-ghost" onclick="hidePanels()">返回主選單</button>
+  </div>
+</div>
+
+<button id="btn-back-main" class="back" onclick="backToMain()">返回主畫面</button>
+
+<script src="api.js"></script>
+<script>
+let mode = 'login'; // login | register
+let session = null; // {email, token, name}
+
+function $(id) { return document.getElementById(id); }
+function msg(el, text, ok) { const e = $(el); e.textContent = text; e.className = 'msg ' + (ok ? 'ok' : 'err'); }
+function run(fnName, payload, onOk, onErr) {
+  // 獨立站：改走 api.js 的 fetch JSON API（POST {fn, data} 到 Apps Script exec URL），
+  // 簽名與舊版 run 相同，所有呼叫點不用改。後端需先貼上 Code.gs.api-patch.md 並重新部署。
+  Api.run(fnName, payload, onOk, onErr);
+}
+function loadSession() {
+  try {
+    const raw = localStorage.getItem('hs_session') || sessionStorage.getItem('hs_session');
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
+}
+function saveSession(s, remember) {
+  const store = remember ? localStorage : sessionStorage;
+  (remember ? sessionStorage : localStorage).removeItem('hs_session');
+  store.setItem('hs_session', JSON.stringify(s));
+}
+function clearSession() { localStorage.removeItem('hs_session'); sessionStorage.removeItem('hs_session'); }
+
+function toggleMode() {
+  mode = mode === 'login' ? 'register' : 'login';
+  $('auth-title').textContent = mode === 'login' ? '帳號登入' : '註冊帳號';
+  $('btn-submit').textContent = mode === 'login' ? '登入' : '註冊';
+  $('field-confirm').classList.toggle('hidden', mode === 'login');
+  $('switch-text').innerHTML = mode === 'login'
+    ? '還沒有帳號？<a onclick="toggleMode()">點此註冊</a>'
+    : '已有帳號？<a onclick="toggleMode()">點此登入</a>';
+  msg('auth-msg', '', true);
+}
+function showForgot(show) {
+  const s = show !== false;
+  $('forgot-form').classList.toggle('hidden', !s);
+  $('auth-form').classList.toggle('hidden', s);
+}
+function submitAuth() {
+  const name = $('in-name').value.trim();
+  const email = $('in-email').value.trim();
+  const password = $('in-password').value;
+  if (!email || !password) { msg('auth-msg', '請輸入帳號與密碼'); return; }
+  if (mode === 'register') {
+    if (!name) { msg('auth-msg', '請輸入名稱'); return; }
+    if (password !== $('in-confirm').value) { msg('auth-msg', '兩次密碼不一致'); return; }
+    run('registerUser', { name: name, email: email, password: password },
+      function () { msg('auth-msg', '註冊成功，請登入', true); toggleMode(); },
+      function (e) { msg('auth-msg', e.message); });
+  } else {
+    run('loginUser', { email: email, password: password },
+      function (res) {
+        session = { email: res.email, token: res.token, name: res.name };
+        saveSession(session, $('in-remember').checked);
+        enterMenu(res);
+      },
+      function (e) { msg('auth-msg', e.message); });
+  }
+}
+function submitForgot() {
+  const email = $('in-f-email').value.trim();
+  const np = $('in-f-password').value;
+  run('forgotPassword', { email: email, newPassword: np },
+    function (res) { msg('forgot-msg', res.message || '密碼已重設，請用新密碼登入', true); },
+    function (e) { msg('forgot-msg', e.message); });
+}
+function enterMenu(info) {
+  $('auth-card').classList.add('hidden');
+  $('menu-card').classList.remove('hidden');
+  // 已修：主選單本身就是主畫面，底部的「返回主畫面」在這裡點了沒反應，
+  // 乾脆先藏起來，回到登入畫面時再顯示。
+  $('btn-back-main').classList.add('hidden');
+  $('welcome').textContent = '歡迎回來，' + (info.name || session.name) + '　最佳：' +
+    (info.bestSeconds == null ? '尚未逃脫' : info.bestSeconds + ' 秒');
+  if (info.difficulty) $('sel-difficulty').value = info.difficulty;
+  $('my-stats').textContent = '最佳秒數：' + (info.bestSeconds == null ? '—' : info.bestSeconds + ' 秒') +
+    '　總局數：' + (info.totalGames || 0) + '　總秒數：' + (info.totalSeconds || 0);
+}
+function startGame() {
+  if (!session) { alert('請先登入再開始遊戲。'); return; }
+  // 獨立站：直接開本站 game.html，Session 用網址參數帶過去
+  //（game.html 也會讀 localStorage/sessionStorage 的 hs_session 備援）。
+  location.href = 'game.html?email=' + encodeURIComponent(session.email) + '&token=' + encodeURIComponent(session.token);
+}
+function showPanel(which) {
+  hidePanels();
+  $('panel-' + which).classList.remove('hidden');
+  if (which === 'rank') loadRank();
+  if (which === 'settings') loadHistory();
+}
+function hidePanels() { ['rules', 'settings', 'rank'].forEach(function (w) { $('panel-' + w).classList.add('hidden'); }); }
+function loadRank() {
+  $('rank-list').textContent = '載入中…';
+  run('getLeaderboard', {},
+    function (res) {
+      if (!res.list || !res.list.length) { $('rank-list').textContent = '目前還沒有人成功逃脫。'; return; }
+      $('rank-list').innerHTML = '<table><tr><th>名次</th><th>名稱</th><th>秒數</th><th>時間</th></tr>' +
+        res.list.map(function (r, i) { return '<tr><td>' + (i + 1) + '</td><td>' + r.name + '</td><td>' + r.seconds + '</td><td>' + r.time + '</td></tr>'; }).join('') + '</table>';
+    },
+    function (e) { $('rank-list').textContent = '載入失敗：' + e.message; });
+}
+function refreshMyStats() {
+  if (!session) return;
+  run('validateSession', { email: session.email, token: session.token },
+    function (res) {
+      $('welcome').textContent = '歡迎回來，' + (res.name || session.name) + '　最佳：' +
+        (res.bestSeconds == null ? '尚未逃脫' : res.bestSeconds + ' 秒');
+      $('my-stats').textContent = '最佳秒數：' + (res.bestSeconds == null ? '—' : res.bestSeconds + ' 秒') +
+        '　總局數：' + (res.totalGames || 0) + '　總秒數：' + (res.totalSeconds || 0);
+    },
+    function () {});
+}
+function loadHistory() {
+  $('my-history').textContent = '載入中…';
+  refreshMyStats();
+  run('getMyHistory', { email: session.email, token: session.token },
+    function (res) {
+      if (!res.list || !res.list.length) { $('my-history').textContent = '尚無遊玩紀錄。'; return; }
+      $('my-history').innerHTML = '<table><tr><th>時間</th><th>結果</th><th>秒數</th><th></th></tr>' +
+        res.list.map(function (r) {
+          return '<tr><td>' + r.time + '</td><td>' + (r.result === 'WIN' ? '逃脫' : '死亡') + '</td><td>' + (r.result === 'WIN' ? r.seconds : '—') + '</td>' +
+            '<td><button class="del-btn" onclick="deleteRecord(\'' + r.time + '\')">刪除</button></td></tr>';
+        }).join('') + '</table>';
+    },
+    function (e) { $('my-history').textContent = '載入失敗：' + e.message; });
+}
+function deleteRecord(time) {
+  if (!confirm('確定刪除這筆紀錄嗎？')) return;
+  run('deleteMyRecord', { email: session.email, token: session.token, time: time },
+    function () { loadHistory(); },
+    function (e) { msg('settings-msg', e.message); });
+}
+function saveDifficulty() {
+  run('updateSettings', { email: session.email, token: session.token, difficulty: $('sel-difficulty').value },
+    function (res) { msg('settings-msg', res.message || '難度已儲存', true); },
+    function (e) { msg('settings-msg', e.message); });
+}
+function changeMyPassword() {
+  run('changePassword', { email: session.email, token: session.token, oldPassword: $('in-old-pw').value, newPassword: $('in-new-pw').value },
+    function (res) { msg('settings-msg', res.message || '密碼已修改', true); $('in-old-pw').value = ''; $('in-new-pw').value = ''; },
+    function (e) { msg('settings-msg', e.message); });
+}
+function deleteMyAccount() {
+  const pw = prompt('刪除帳號無法復原，請輸入密碼確認：');
+  if (pw === null) return;
+  run('deleteAccount', { email: session.email, token: session.token, password: pw },
+    function () { clearSession(); location.reload(); },
+    function (e) { msg('settings-msg', e.message); });
+}
+function logout() {
+  if (session) run('logoutUser', { email: session.email, token: session.token }, function () {}, function () {});
+  session = null; clearSession(); location.reload();
+}
+function backToMain() {
+  // 「返回主畫面」只切換畫面，絕不導向別的網址（導向錯誤的網址會白畫面）。
+  // 已登入：回到主選單（關掉規則/設定/排行榜面板）；未登入：回到登入畫面。
+  hidePanels();
+  if (session) {
+    $('auth-card').classList.add('hidden');
+    $('menu-card').classList.remove('hidden');
+    return;
+  }
+  $('menu-card').classList.add('hidden');
+  $('auth-card').classList.remove('hidden');
+  $('btn-back-main').classList.remove('hidden');
+  showForgot(false);
+  if (mode === 'register') toggleMode();
+  msg('auth-msg', '', true);
+}
+// 進頁面：若已有 Session，先驗證再直接進主選單
+window.addEventListener('DOMContentLoaded', function () {
+  const s = loadSession();
+  if (!s) return;
+  session = s;
+  run('validateSession', { email: s.email, token: s.token },
+    function (res) { enterMenu(res); },
+    function () { clearSession(); session = null; });
+});
+</script>
+</body>
+</html>

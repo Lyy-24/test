@@ -1,0 +1,1634 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>深夜晚自習：教室怨靈 - 2D 校園恐怖生存遊戲</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      background: #07080a;
+      color: #e5e7eb;
+      font-family: "Microsoft JhengHei", "PingFang TC", sans-serif;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    #top-bar {
+      height: 46px;
+      background: rgba(14, 16, 22, 0.96);
+      border-bottom: 1px solid #262b36;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 12px;
+      z-index: 30;
+      flex-shrink: 0;
+    }
+    .title-group {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-weight: 700;
+      font-size: 14px;
+      color: #f87171;
+      letter-spacing: 0.5px;
+    }
+    .status-pills {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      font-size: 12px;
+    }
+    .pill {
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: #181c24;
+      border: 1px solid #2e3545;
+      color: #cbd5e1;
+      white-space: nowrap;
+    }
+    .pill.active-key {
+      border-color: #fbbf24;
+      color: #fde68a;
+      background: rgba(251, 191, 36, 0.14);
+    }
+    .pill.active-uv {
+      border-color: #a855f7;
+      color: #e9d5ff;
+      background: rgba(168, 85, 247, 0.22);
+    }
+    .pill.rage {
+      border-color: #ef4444;
+      color: #fecaca;
+      background: rgba(220, 38, 38, 0.35);
+      animation: pulseRage 0.4s infinite alternate;
+    }
+    @keyframes pulseRage {
+      from { transform: scale(1); }
+      to { transform: scale(1.06); }
+    }
+
+    #game-wrapper {
+      position: relative;
+      flex: 1;
+      width: 100%;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: radial-gradient(circle at center, #11131a 0%, #050608 100%);
+      overflow: hidden;
+    }
+    canvas {
+      display: block;
+      box-shadow: 0 0 40px rgba(0, 0, 0, 0.95);
+      background: #1c2026;
+    }
+
+    #rage-vignette {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      box-shadow: inset 0 0 85px rgba(220, 38, 38, 0);
+      transition: box-shadow 0.2s ease;
+      z-index: 12;
+    }
+    #rage-vignette.on {
+      box-shadow: inset 0 0 95px rgba(220, 38, 38, 0.78);
+    }
+
+    #objective-banner {
+      position: absolute;
+      top: 10px;
+      left: 50%;
+      transform: translateX(-50%);
+      background: rgba(10, 12, 18, 0.82);
+      border: 1px solid rgba(148, 163, 184, 0.28);
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: #e2e8f0;
+      z-index: 15;
+      pointer-events: none;
+      text-align: center;
+      max-width: 92%;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #action-pad {
+      position: absolute;
+      right: 20px;
+      bottom: 24px;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-end;
+      gap: 10px;
+      z-index: 20;
+    }
+    .action-row {
+      display: flex;
+      gap: 10px;
+    }
+    .act-btn {
+      width: 62px;
+      height: 62px;
+      border-radius: 50%;
+      border: 2px solid rgba(255, 255, 255, 0.28);
+      background: rgba(15, 23, 42, 0.78);
+      color: #f1f5f9;
+      font-size: 12px;
+      font-weight: 700;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.5);
+    }
+    .act-btn:active {
+      transform: scale(0.93);
+    }
+    .act-btn.light-on {
+      border-color: #fde047;
+      background: rgba(250, 204, 21, 0.25);
+      color: #fef08a;
+    }
+    .act-btn.uv-on {
+      border-color: #c084fc;
+      background: rgba(168, 85, 247, 0.35);
+      color: #f3e8ff;
+    }
+    .act-btn.interact-ready {
+      border-color: #34d399;
+      background: rgba(16, 185, 129, 0.35);
+      color: #a7f3d0;
+      animation: pulseRage 0.6s infinite alternate;
+    }
+    .act-icon { font-size: 26px; line-height: 1; }
+    .act-label { font-size: 11px; margin-top: 2px; }
+
+    .modal-backdrop {
+      position: absolute;
+      inset: 0;
+      background: rgba(0, 0, 0, 0.72);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 40;
+      padding: 16px;
+    }
+    .modal-backdrop.open {
+      display: flex;
+    }
+    .modal-card {
+      background: #131722;
+      border: 1px solid #334155;
+      border-radius: 14px;
+      padding: 18px;
+      width: 100%;
+      max-width: 360px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.9);
+      text-align: center;
+    }
+    .modal-card h3 {
+      margin: 0 0 6px;
+      font-size: 17px;
+      color: #f8fafc;
+    }
+    .modal-card p {
+      margin: 0 0 12px;
+      font-size: 12px;
+      color: #94a3b8;
+      line-height: 1.5;
+    }
+    .warn-whisper {
+      font-size: 11px;
+      color: #f87171;
+      margin-bottom: 10px;
+    }
+    .btn-primary, .btn-secondary {
+      padding: 9px 16px;
+      border-radius: 8px;
+      border: none;
+      font-weight: 700;
+      font-size: 13px;
+      cursor: pointer;
+      margin: 4px;
+    }
+    .btn-primary {
+      background: #dc2626;
+      color: #fff;
+    }
+    .btn-secondary {
+      background: #334155;
+      color: #e2e8f0;
+    }
+
+    .keypad-display {
+      font-family: monospace;
+      font-size: 26px;
+      letter-spacing: 8px;
+      background: #090d16;
+      border: 1px solid #475569;
+      border-radius: 8px;
+      padding: 10px;
+      margin-bottom: 12px;
+      color: #38bdf8;
+    }
+    .keypad-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-bottom: 12px;
+    }
+    .key-btn {
+      background: #1e293b;
+      border: 1px solid #475569;
+      color: #f8fafc;
+      font-size: 18px;
+      font-weight: 700;
+      padding: 12px 0;
+      border-radius: 8px;
+      cursor: pointer;
+    }
+    .key-btn:active {
+      background: #334155;
+    }
+
+    #death-screen, #win-screen, #start-screen {
+      position: absolute;
+      inset: 0;
+      z-index: 60;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 24px;
+    }
+    #start-screen {
+      display: flex;
+      background: radial-gradient(circle, rgba(20, 10, 14, 0.94), rgba(5, 6, 8, 0.99));
+    }
+    #death-screen {
+      background: radial-gradient(circle, rgba(95, 8, 8, 0.94), rgba(8, 2, 2, 0.99));
+      animation: dropDown 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #win-screen {
+      background: radial-gradient(circle, rgba(12, 55, 42, 0.94), rgba(5, 12, 10, 0.99));
+    }
+    @keyframes dropDown {
+      0% { transform: translateY(-100%); opacity: 0; }
+      100% { transform: translateY(0); opacity: 1; }
+    }
+    .big-banner-title {
+      font-size: 38px;
+      font-weight: 900;
+      letter-spacing: 3px;
+      margin-bottom: 10px;
+    }
+    .restart-btn {
+      margin-top: 18px;
+      padding: 13px 30px;
+      font-size: 16px;
+      font-weight: 800;
+      border-radius: 10px;
+      border: 2px solid #fca5a5;
+      background: #b91c1c;
+      color: #fff;
+      cursor: pointer;
+      box-shadow: 0 8px 25px rgba(220, 38, 38, 0.5);
+    }
+    .login-status { font-size: 13px; color: #fca5a5; margin-bottom: 12px; min-height: 18px; }
+    /* 被抓到的 Jumpscare：全屏鬼臉＋紅黑閃爍＋抖動，依難度不同強度 */
+    #jumpscare {
+      position: absolute; inset: 0; z-index: 80; display: none;
+      flex-direction: column; align-items: center; justify-content: center;
+      background: #000; overflow: hidden;
+    }
+    #jumpscare.on { display: flex; animation: scareFlash 0.12s infinite alternate; }
+    #jumpscare .scare-face { width: min(72vw, 340px); height: auto; animation: scareShake 0.09s infinite; filter: drop-shadow(0 0 40px rgba(255, 0, 0, 0.9)); }
+    #jumpscare .scare-text { font-size: 34px; font-weight: 900; color: #ef4444; letter-spacing: 6px; margin-top: 10px; animation: scareShake 0.09s infinite; }
+    #jumpscare.easy .scare-face { width: min(60vw, 260px); animation-duration: 0.16s; }
+    #jumpscare.easy { animation-duration: 0.22s; }
+    #jumpscare.hard .scare-face { width: min(84vw, 460px); animation-duration: 0.06s; }
+    #jumpscare.hard { animation-duration: 0.07s; }
+    @keyframes scareFlash { from { background: #000; } to { background: #4a0000; } }
+    @keyframes scareShake { from { transform: translate(0, 0) scale(1); } to { transform: translate(-8px, 6px) scale(1.12); } }
+  </style>
+</head>
+<body>
+  <div id="top-bar">
+    <div class="title-group">👻 深夜晚自習：教室怨靈</div>
+    <div class="status-pills">
+      <span id="pill-player" class="pill">👤 訪客</span>
+      <span id="pill-key" class="pill">🗝️ 鑰匙：未取得</span>
+      <span id="pill-uv" class="pill">🔦 紫光：未取得</span>
+      <span id="pill-ghost" class="pill">怨靈：遊蕩中</span>
+    </div>
+  </div>
+
+  <div id="game-wrapper">
+    <div id="objective-banner">目標：調查發光的課桌椅，解開混亂迷宮取得鑰匙</div>
+    <div id="rage-vignette"></div>
+    <canvas id="gameCanvas"></canvas>
+
+    <div id="action-pad">
+      <div class="action-row">
+        <button id="btn-uv" class="act-btn" style="display:none;"><span class="act-icon">🔮</span><span class="act-label">紫光 (Q)</span></button>
+        <button id="btn-light" class="act-btn light-on"><span class="act-icon">🔦</span><span class="act-label">手電筒 (F)</span></button>
+      </div>
+      <div class="action-row">
+        <button id="btn-interact" class="act-btn"><span class="act-icon">🔍</span><span class="act-label">調查 (E)</span></button>
+      </div>
+    </div>
+
+    <div id="start-screen">
+      <div class="big-banner-title" style="color:#f87171;">深夜晚自習</div>
+      <div id="login-status" class="login-status">驗證登入中…</div>
+      <p style="max-width:420px; color:#cbd5e1; font-size:14px; line-height:1.7;">
+        你是一名留校晚自習的高中生，被困在廢棄教室內。<br>
+        • <b>鍵盤移動</b>：使用 <b>WASD</b> 或 <b>方向鍵</b> 走動。<br>
+        • <b>永不斷電手電筒</b>：按 <b>F</b> 開關，但<b>照到紅衣學姊會觸發「憤怒暴走」</b>，請立刻移開光線或關燈！<br>
+        • <b>怨靈追蹤</b>：怨靈平時隨機遊蕩，每 <b>5～10 秒</b>會感應你的位置並逼近。<br>
+        • <b>逃脫步驟</b>：① 調查迷宮桌拿鑰匙 → ② 開啟保險箱拿特殊紫光 → ③ 用紫光照出 4 個符號密碼（@ # $ %），再到筆記桌查看符號排列順序 → ④ 依符號順序輸入密碼逃生。
+      </p>
+      <button id="btn-start" class="restart-btn" onclick="startGame()">進入教室</button>
+      <button class="btn-secondary" style="margin-top:12px;" onclick="backToMenu()">返回主選單</button>
+    </div>
+
+    <div id="maze-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3>🧩 課桌抽屜裡的混亂迷宮</h3>
+        <p>點擊相鄰通道移動綠點，找到連通 <b>🗝️ 鑰匙</b> 的正確路徑！</p>
+        <div class="warn-whisper">⚠️ 警告：怨靈仍在教室內尋找你的蹤跡…</div>
+        <canvas id="mazeCanvas" width="280" height="280" style="background:#0b0f19; border:1px solid #475569; border-radius:8px; margin:0 auto 10px;"></canvas>
+        <div>
+          <button class="btn-secondary" onclick="closeAllModals()">暫時離開 (Esc)</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="safe-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3>🔐 講桌旁的生鏽保險箱</h3>
+        <p id="safe-desc">保險箱緊緊鎖著，需要一把黃銅鑰匙才能打開。</p>
+        <div class="warn-whisper">⚠️ 警告：解鎖時請留意身後動靜…</div>
+        <button id="btn-open-safe" class="btn-primary" onclick="unlockSafe()">使用鑰匙開啟</button>
+        <button class="btn-secondary" onclick="closeAllModals()">離開</button>
+      </div>
+    </div>
+
+    <div id="clue3-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3>📝 課桌上的泛黃筆記紙</h3>
+        <p>上面寫著一行潦草紅字：<br>「<b>紫光照出的 4 個符號，各有一個數字。逃生的順序是——</b>」</p>
+        <p id="clue-order" style="font-size:24px; color:#f5d0fe; letter-spacing:4px; font-weight:900; margin:4px 0 10px;">？</p>
+        <p class="small" style="color:#94a3b8;">照著這個符號順序，把對應的數字輸入大門密碼鎖。</p>
+        <button class="btn-secondary" onclick="closeAllModals()">收起筆記</button>
+      </div>
+    </div>
+
+    <div id="door-modal" class="modal-backdrop">
+      <div class="modal-card">
+        <h3>🚪 教室後門電子密碼鎖</h3>
+        <p>請依照筆記桌上的符號順序，輸入對應的 4 位數字密碼</p>
+        <div class="warn-whisper">⚠️ 怨靈隨時可能靠近！</div>
+        <div id="keypad-display" class="keypad-display">----</div>
+        <div class="keypad-grid">
+          <button class="key-btn" onclick="pressKey('1')">1</button>
+          <button class="key-btn" onclick="pressKey('2')">2</button>
+          <button class="key-btn" onclick="pressKey('3')">3</button>
+          <button class="key-btn" onclick="pressKey('4')">4</button>
+          <button class="key-btn" onclick="pressKey('5')">5</button>
+          <button class="key-btn" onclick="pressKey('6')">6</button>
+          <button class="key-btn" onclick="pressKey('7')">7</button>
+          <button class="key-btn" onclick="pressKey('8')">8</button>
+          <button class="key-btn" onclick="pressKey('9')">9</button>
+          <button class="key-btn" onclick="clearKey()">清除</button>
+          <button class="key-btn" onclick="pressKey('0')">0</button>
+          <button class="key-btn" style="background:#15803d;" onclick="submitDoorCode()">確認</button>
+        </div>
+        <button class="btn-secondary" onclick="closeAllModals()">離開大門</button>
+      </div>
+    </div>
+
+    <div id="death-screen">
+      <div style="font-size:64px; margin-bottom:8px;">🩸👻🩸</div>
+      <div class="big-banner-title" style="color:#ef4444;">您已死亡</div>
+      <p style="color:#fecaca; font-size:15px;">紅衣學姊抓住了你，永遠留在這間教室陪她晚自習吧……</p>
+      <p id="death-info" style="color:#fca5a5; font-size:13px;"></p>
+      <button class="restart-btn" onclick="restartGame()">重新開始</button>
+      <button class="btn-secondary" style="margin-top:12px;" onclick="backToMenu()">返回主選單</button>
+    </div>
+
+    <div id="win-screen">
+      <div style="font-size:64px; margin-bottom:8px;">🌅🏃‍♂️💨</div>
+      <div class="big-banner-title" style="color:#34d399;">成功逃脫！</div>
+      <p style="color:#d1fae5; font-size:15px;">你解開了密碼鎖，衝出了這間被詛咒的教室！</p>
+      <p id="win-info" style="color:#a7f3d0; font-size:13px;"></p>
+      <button class="restart-btn" style="background:#059669; border-color:#6ee7b7;" onclick="restartGame()">再玩一次</button>
+      <button class="btn-secondary" style="margin-top:12px;" onclick="backToMenu()">返回主選單</button>
+    </div>
+
+    <div id="jumpscare">
+      <img class="scare-face" src="data:image/jpeg;base64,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" alt="">
+      <div class="scare-text">她找到你了！</div>
+    </div>
+  </div>
+
+  <script src="api.js"></script>
+  <script>
+    // ==========================================
+    // 0. 教室平面圖背景與碰撞框顯示設定（已修：正式版關閉）
+    // ==========================================
+    const MAP_IMAGE_SRC = 'https://r2.uploads.tw/2026/12/lv0VsCNWhF.webp';
+    const SHOW_HITBOX_OUTLINES = false; // 正式版 false；要再對齊桌子時才改 true
+
+    const bgImage = new Image();
+    let bgLoaded = false;
+    if (MAP_IMAGE_SRC) {
+      bgImage.onload = () => { bgLoaded = true; };
+      bgImage.onerror = () => { bgLoaded = false; };
+      bgImage.src = MAP_IMAGE_SRC;
+    }
+
+    // ==========================================
+    // 0.5 登入 Session 與遊戲設定（新增：接 Auth.html / Code.gs）
+    // ==========================================
+    // 獨立站：沒有伺服器端樣板注入，Session 只讀網址參數，
+    // 再讀登入頁存下的 Session（同一站台共用 storage 時有效）。
+    const urlParams = new URLSearchParams(location.search);
+    function storedSession(key) {
+      try {
+        const raw = localStorage.getItem('hs_session') || sessionStorage.getItem('hs_session');
+        const s = raw ? JSON.parse(raw) : null;
+        return s ? (s[key] || '') : '';
+      } catch (e) { return ''; }
+    }
+    const sessionEmail = urlParams.get('email') || storedSession('email') || '';
+    const sessionToken = urlParams.get('token') || storedSession('token') || '';
+    let sessionInfo = null;      // validateSession 回傳：{name, bestSeconds, difficulty, ...}
+    let isGuest = false;         // 本地測試、無 google 物件時為訪客模式
+    let sessionChecked = false;  // 頁面載入時是否已驗證過
+    let configLoaded = false;    // getGameConfig 是否已載入（成功或失敗都算）
+    let gameStartTime = 0;
+    let resultSaved = false;
+
+    // 難度倍率：簡單 0.8、普通 1、困難 1.25（只影響怨靈速度）
+    function difficultyMultiplier() {
+      const d = sessionInfo && sessionInfo.difficulty;
+      if (d === '簡單') return 0.8;
+      if (d === '困難') return 1.25;
+      return 1;
+    }
+    // 獨立站：改走 api.js 的 fetch JSON API（POST {fn, data} 到 Apps Script exec URL），
+    // 簽名與舊版 gsRun 相同，所有呼叫點不用改。後端需先貼上 Code.gs.api-patch.md 並重新部署。
+    function gsRun(fnName, payload, onOk, onErr) {
+      Api.run(fnName, payload, onOk, onErr);
+    }
+    function setLoginStatus(text) {
+      const el = document.getElementById('login-status');
+      if (el) el.textContent = text;
+    }
+    function updatePlayerPill() {
+      const el = document.getElementById('pill-player');
+      if (!el) return;
+      if (sessionInfo) {
+        el.textContent = '👤 ' + sessionInfo.name + (sessionInfo.bestSeconds == null ? '（最佳：—）' : '（最佳：' + sessionInfo.bestSeconds + ' 秒）');
+      } else if (isGuest) {
+        el.textContent = '👤 訪客模式（不存檔）';
+      } else {
+        el.textContent = '👤 未登入';
+      }
+    }
+    function backToMenu() {
+      // 獨立站：直接回本站登入頁 index.html；
+      // Session 存在 localStorage/sessionStorage，登入頁載入時會自動驗證登入。
+      location.href = 'index.html';
+    }
+    // 頁面載入時驗證 Session；無 Session 或驗證失敗／連不上後端時為訪客模式，仍可試玩但不存檔
+    function checkSessionOnLoad() {
+      if (!sessionEmail || !sessionToken) {
+        sessionChecked = true; updatePlayerPill();
+        setLoginStatus('請先登入才能遊玩（可先以訪客試玩，但成績不會存檔）。');
+        document.getElementById('btn-start').textContent = '以訪客身分試玩';
+        isGuest = true;
+        return;
+      }
+      gsRun('validateSession', { email: sessionEmail, token: sessionToken },
+        function (res) {
+          sessionInfo = res; sessionChecked = true; isGuest = false; updatePlayerPill();
+          applyDifficultyToGhost();
+          setLoginStatus('已登入：' + res.name + '（' + (res.difficulty || '普通') + '）　最佳：' + (res.bestSeconds == null ? '尚未逃脫' : res.bestSeconds + ' 秒'));
+        },
+        function (err) {
+          sessionChecked = true; isGuest = true; updatePlayerPill();
+          setLoginStatus('登入驗證失敗：' + err.message + ' — 將以訪客模式試玩，不存檔。');
+          document.getElementById('btn-start').textContent = '以訪客身分試玩';
+        });
+    }
+    function applyDifficultyToGhost() {
+      const m = difficultyMultiplier();
+      ghost.baseSpeed = CONFIG.ghostBase * m;
+      ghost.rageSpeed = CONFIG.ghostRage * m;
+    }
+
+    // ==========================================
+    // 1. 課桌椅與障礙物座標（可由 getGameConfig() 覆蓋）
+    // ==========================================
+    let MAP_W = 540;
+    let MAP_H = 1160;
+    const WALL_T = 44;
+    // 遊戲設定預設值（Sheet 讀不到時用這些開局）
+    const CONFIG = {
+      mapW: 540, mapH: 1160, playerSpeed: 165,
+      ghostBase: 62, ghostRage: 172, senseMin: 5, senseMax: 10
+    };
+
+    let OBSTACLES = [
+      { id: 'pc_desk',      x: 62,  y: 103,  w: 46, h: 57, type: 'misc' },
+      { id: 'teacher_desk', x: 237, y: 163, w: 95, h: 53, type: 'teacher_desk' },
+      { id: 'ne_debris',    x: 351, y: 106,  w: 45, h: 44, type: 'misc' },
+      { id: 'desk_L1',      x: 83,  y: 190, w: 94, h: 43, type: 'desk' },
+      { id: 'desk_L2',      x: 85,  y: 288, w: 98, h: 47, type: 'desk' },
+      { id: 'desk_L3',      x: 104, y: 401, w: 95, h: 50, type: 'desk' },
+      { id: 'desk_L4',      x: 128, y: 520, w: 89, h: 53, type: 'desk' },
+      { id: 'desk_L5',      x: 119, y: 676, w: 86, h: 51, type: 'desk' },
+      { id: 'desk_L6',      x: 117, y: 819, w: 88, h: 52, type: 'desk' },
+      { id: 'desk_L7',      x: 118, y: 955, w: 90, h: 52, type: 'desk' },
+      { id: 'desk_C1',      x: 250, y: 286, w: 92, h: 44, type: 'desk' },
+      { id: 'desk_C2',      x: 249, y: 396, w: 94, h: 53, type: 'desk' },
+      { id: 'desk_C3',      x: 258, y: 676, w: 88, h: 51, type: 'desk' },
+      { id: 'desk_C4',      x: 257, y: 819, w: 89, h: 48, type: 'desk' },
+      { id: 'desk_C5',      x: 259, y: 954, w: 91, h: 49, type: 'desk' },
+      { id: 'desk_R1',      x: 420, y: 297, w: 86, h: 47, type: 'desk' },
+      { id: 'desk_R2',      x: 421, y: 400, w: 89, h: 49, type: 'desk' },
+      { id: 'desk_R3',      x: 432, y: 495, w: 77, h: 53, type: 'desk' },
+      { id: 'desk_R4',      x: 435, y: 567, w: 75, h: 51, type: 'desk' },
+      { id: 'desk_R5',      x: 410, y: 696, w: 90, h: 50, type: 'desk' },
+      { id: 'sw_debris',    x: 48,  y: 1071, w: 66, h: 32,  type: 'misc' },
+      { id: 'back_shelf',   x: 200, y: 1059, w: 111, h: 30, type: 'misc' },
+      { id: 'se_cabinet',   x: 467, y: 980,  w: 40, h: 125,  type: 'misc' }
+    ];
+
+    const EXIT_DOOR = { x: 382, y: 1086, w: 84, h: 32 };
+
+    // 從 Sheet 載入設定；失敗也用本地預設開局（不擋遊戲）
+    function loadGameConfig(done) {
+      if (configLoaded) { done(); return; }
+      gsRun('getGameConfig', {},
+        function (res) {
+          CONFIG.mapW = res.mapW || 540; CONFIG.mapH = res.mapH || 1160;
+          CONFIG.playerSpeed = res.playerSpeed || 165;
+          CONFIG.ghostBase = res.ghostBase || 62; CONFIG.ghostRage = res.ghostRage || 172;
+          CONFIG.senseMin = res.senseMin || 5; CONFIG.senseMax = res.senseMax || 10;
+          MAP_W = CONFIG.mapW; MAP_H = CONFIG.mapH;
+          if (res.obstacles && res.obstacles.length) OBSTACLES = res.obstacles;
+          player.speed = CONFIG.playerSpeed;
+          applyDifficultyToGhost();
+          configLoaded = true; resizeCanvas(); done();
+        },
+        function () { configLoaded = true; done(); });
+    }
+
+    // ==========================================
+    // 2. 遊戲核心狀態
+    // ==========================================
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+
+    // 已修：黑暗遮罩畫布只建一次，每幀重用（原本每幀 createElement 會很卡）
+    const darknessCanvas = document.createElement('canvas');
+    const dctx = darknessCanvas.getContext('2d');
+    function ensureDarknessCanvas() {
+      if (darknessCanvas.width !== MAP_W || darknessCanvas.height !== MAP_H) {
+        darknessCanvas.width = MAP_W;
+        darknessCanvas.height = MAP_H;
+      }
+    }
+
+    let gameState = 'START';
+    let lastTime = 0;
+    let cameraY = 0;
+
+    const player = {
+      x: 215,
+      y: 1035,
+      r: 15,
+      speed: 165,
+      angle: -Math.PI / 2,
+      flashlightOn: true,
+      uvMode: false,
+      hasKey: false,
+      hasUV: false
+    };
+
+    const ghost = {
+      x: 270,
+      y: 210,
+      r: 17,
+      angle: Math.PI / 2,
+      baseSpeed: 62,   // 已修：原本是 0，怨靈完全不會動
+      rageSpeed: 172,  // 已修：原本是 0
+      baseAttackDist: 30,
+      rageAttackDist: 56,
+      isEnraged: false,
+      rageTimer: 0,
+      wanderDir: { x: 0, y: 1 },
+      wanderChangeTimer: 2.0,
+      senseTimer: 6.5,
+      trackingTimer: 0,
+      pulseRing: 0
+    };
+
+    let clueDesks = [];
+    let hiddenDigits = [];
+    let symbolOrder = []; // 本局密碼的符號排列順序（每局隨機，寫在筆記桌上）
+    let doorPasscode = '0000';
+    let enteredCode = '';
+    let activeInteractTarget = null;
+    const keys = {};
+
+    // ==========================================
+    // 3. 初始化與隨機線索生成
+    // ==========================================
+    function resizeCanvas() {
+      const wrap = document.getElementById('game-wrapper');
+      const maxH = wrap.clientHeight - 12;
+      const maxW = wrap.clientWidth - 12;
+      const aspect = MAP_W / 760;
+      let h = Math.min(maxH, 760);
+      let w = h * aspect;
+      if (w > maxW) {
+        w = maxW;
+        h = w / aspect;
+      }
+      canvas.width = Math.floor(w);
+      canvas.height = Math.floor(h);
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    function initRound() {
+      player.x = 215;
+      player.y = 1035;
+      player.angle = -Math.PI / 2;
+      player.flashlightOn = true;
+      player.uvMode = false;
+      player.hasKey = false;
+      player.hasUV = false;
+      player.speed = CONFIG.playerSpeed;
+
+      ghost.x = 270;
+      ghost.y = 210;
+      ghost.isEnraged = false;
+      ghost.rageTimer = 0;
+      ghost.senseTimer = CONFIG.senseMin + Math.random() * (CONFIG.senseMax - CONFIG.senseMin);
+      ghost.trackingTimer = 0;
+      applyDifficultyToGhost();
+
+      const candidateDesks = OBSTACLES.filter(o => o.type === 'desk');
+      const shuffled = [...candidateDesks].sort(() => Math.random() - 0.5);
+      clueDesks = [
+        { desk: shuffled[0], role: 'MAZE', label: '混亂迷宮桌', solved: false },
+        { desk: shuffled[1], role: 'SAFE', label: '生鏽保險箱桌', solved: false },
+        { desk: shuffled[2], role: 'NOTE', label: '神秘筆記桌', solved: false }
+      ];
+
+      // 每局隨機：4 個符號（@ # $ %）各配一個數字；密碼順序由筆記桌提示，不是固定順序
+      const symbols = ['@', '#', '$', '%'];
+      const spots = [
+        { x: 270, y: 66 },
+        { x: 74,  y: 470 },
+        { x: 452, y: 815 },
+        { x: 225, y: 920 }
+      ];
+      hiddenDigits = spots.map((pt, idx) => {
+        const d = Math.floor(Math.random() * 10).toString();
+        return { order: idx + 1, symbol: symbols[idx], digit: d, x: pt.x, y: pt.y };
+      });
+      // 密碼順序每局隨機洗牌（例如 @ → % → # → $），依此順序取對應數字才是大門密碼
+      symbolOrder = [...symbols].sort(() => Math.random() - 0.5);
+      doorPasscode = symbolOrder.map(function (s) {
+        return hiddenDigits.find(function (hd) { return hd.symbol === s; }).digit;
+      }).join('');
+      updateClueNote();
+
+      enteredCode = '';
+      resultSaved = false;
+      updateHUD();
+      buildMaze();
+    }
+
+    function startGame() {
+      // startGame 前先載入 Sheet 設定（失敗也用本地預設開局）
+      ensureAudio(); // 使用者已點按，瀏覽器允許建立音效（給 Jumpscare 用）
+      loadGameConfig(function () {
+        document.getElementById('start-screen').style.display = 'none';
+        document.getElementById('death-screen').style.display = 'none';
+        document.getElementById('win-screen').style.display = 'none';
+        initRound();
+        gameStartTime = Date.now();
+        gameState = 'PLAYING';
+        lastTime = performance.now();
+        requestAnimationFrame(gameLoop);
+      });
+    }
+
+    function restartGame() {
+      ensureAudio();
+      document.getElementById('jumpscare').className = '';
+      closeAllModals();
+      document.getElementById('death-screen').style.display = 'none';
+      document.getElementById('win-screen').style.display = 'none';
+      initRound();
+      gameStartTime = Date.now();
+      gameState = 'PLAYING';
+      lastTime = performance.now();
+    }
+
+    // 計時與存檔：獲勝／死亡時呼叫，訪客模式不存檔，只存一次
+    function playSeconds() {
+      return gameStartTime ? Math.round((Date.now() - gameStartTime) / 1000) : 0;
+    }
+    function saveResult(result) {
+      if (resultSaved) return;
+      resultSaved = true;
+      const seconds = playSeconds();
+      const infoEl = document.getElementById(result === 'WIN' ? 'win-info' : 'death-info');
+      if (isGuest || !sessionInfo) {
+        if (infoEl) infoEl.textContent = result === 'WIN' ? ('逃脫時間：' + seconds + ' 秒（訪客模式，未存檔）') : ('存活時間：' + seconds + ' 秒（訪客模式，未存檔）');
+        return;
+      }
+      gsRun('saveGameResult', {
+        email: sessionEmail, token: sessionToken, result: result,
+        seconds: seconds, passcode: doorPasscode,
+        hasKey: player.hasKey, hasUV: player.hasUV, playSeconds: seconds
+      },
+        function (res) {
+          if (sessionInfo) sessionInfo.bestSeconds = res.bestSeconds;
+          updatePlayerPill();
+          if (infoEl) infoEl.textContent = result === 'WIN'
+            ? ('逃脫時間：' + seconds + ' 秒　最佳紀錄：' + (res.bestSeconds == null ? '—' : res.bestSeconds + ' 秒') + '　已存檔')
+            : ('存活時間：' + seconds + ' 秒　已存檔');
+        },
+        function (err) {
+          if (infoEl) infoEl.textContent = '存檔失敗：' + err.message + '（逃脫時間 ' + seconds + ' 秒）';
+        });
+    }
+
+    // Jumpscare 音效（WebAudio 即時合成，不需外部音檔）：多層尖叫＋噪音＋心跳，難度不同，強度不同
+    let audioCtx = null;
+    function ensureAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+      } catch (e) { audioCtx = null; }
+    }
+    function playScareSound(level) {
+      if (!audioCtx) return;
+      const t = audioCtx.currentTime;
+      // 簡單 0.8 秒、普通 1.2 秒、困難 1.8 秒
+      const dur = level === 'hard' ? 1.8 : level === 'easy' ? 0.8 : 1.2;
+      const loud = level === 'hard' ? 1 : level === 'easy' ? 0.55 : 0.8;
+
+      // 總線：壓縮器防止爆音，整體推更大聲
+      const comp = audioCtx.createDynamicsCompressor();
+      comp.threshold.setValueAtTime(-18, t);
+      comp.knee.setValueAtTime(4, t);
+      comp.ratio.setValueAtTime(12, t);
+      comp.connect(audioCtx.destination);
+      const master = audioCtx.createGain();
+      master.gain.setValueAtTime(0.9, t);
+      master.connect(comp);
+
+      // 失真曲線：讓尖叫聽起來撕裂、粗糙
+      const shaper = audioCtx.createWaveShaper();
+      (function () {
+        const n = 256, curve = new Float32Array(n);
+        for (let i = 0; i < n; i++) {
+          const x = i * 2 / n - 1;
+          curve[i] = Math.tanh(3 * x);
+        }
+        shaper.curve = curve;
+      })();
+      shaper.connect(master);
+
+      // 一聲尖叫：三個失諧鋸齒波＋每秒 32 次快速顫音，先衝高再崩落
+      function scream(at, len, peak, vol) {
+        const t0 = t + at;
+        [0, 1, 2].forEach(function (i) {
+          const o = audioCtx.createOscillator();
+          const g = audioCtx.createGain();
+          const base = peak * (1 + (i - 1) * 0.05);
+          o.type = 'sawtooth';
+          o.frequency.setValueAtTime(base * 0.7, t0);
+          o.frequency.linearRampToValueAtTime(base, t0 + 0.06);
+          o.frequency.exponentialRampToValueAtTime(base * 0.5, t0 + len * 0.55);
+          o.frequency.exponentialRampToValueAtTime(150, t0 + len);
+          const lfo = audioCtx.createOscillator();
+          const lg = audioCtx.createGain();
+          lfo.type = 'sine';
+          lfo.frequency.setValueAtTime(32, t0);
+          lg.gain.setValueAtTime(base * 0.08, t0);
+          lfo.connect(lg); lg.connect(o.frequency);
+          g.gain.setValueAtTime(0.0001, t0);
+          g.gain.exponentialRampToValueAtTime(vol, t0 + 0.03);
+          g.gain.setValueAtTime(vol, t0 + len * 0.55);
+          g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+          o.connect(g); g.connect(shaper);
+          o.start(t0); o.stop(t0 + len + 0.05);
+          lfo.start(t0); lfo.stop(t0 + len + 0.05);
+        });
+      }
+      // 高頻穿刺層：方波＋快速顫音，刺耳的關鍵
+      function pierce(at, len, vol) {
+        const t0 = t + at;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'square';
+        o.frequency.setValueAtTime(2350, t0);
+        o.frequency.exponentialRampToValueAtTime(900, t0 + len);
+        const lfo = audioCtx.createOscillator();
+        const lg = audioCtx.createGain();
+        lfo.type = 'square';
+        lfo.frequency.setValueAtTime(11, t0);
+        lg.gain.setValueAtTime(vol * 0.5, t0);
+        lfo.connect(lg); lg.connect(g.gain);
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        o.connect(g); g.connect(shaper);
+        o.start(t0); o.stop(t0 + len + 0.05);
+        lfo.start(t0); lfo.stop(t0 + len + 0.05);
+      }
+      // 撕裂噪音：白噪音經帶通濾波由高頻掃到低頻，像布被撕開
+      function tear(at, len, vol) {
+        const t0 = t + at;
+        const n = Math.floor(audioCtx.sampleRate * len);
+        const buf = audioCtx.createBuffer(1, n, audioCtx.sampleRate);
+        const d = buf.getChannelData(0);
+        for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+        const src = audioCtx.createBufferSource();
+        src.buffer = buf;
+        const f = audioCtx.createBiquadFilter();
+        f.type = 'bandpass'; f.Q.setValueAtTime(1.1, t0);
+        f.frequency.setValueAtTime(3200, t0);
+        f.frequency.exponentialRampToValueAtTime(600, t0 + len);
+        const g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.exponentialRampToValueAtTime(vol, t0 + 0.04);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        src.connect(f); f.connect(g); g.connect(master);
+        src.start(t0); src.stop(t0 + len + 0.05);
+      }
+      // 低頻重擊（開場衝擊＋心跳）
+      function thump(at, freq, vol, len) {
+        const t0 = t + at;
+        const o = audioCtx.createOscillator();
+        const g = audioCtx.createGain();
+        o.type = 'sine';
+        o.frequency.setValueAtTime(freq, t0);
+        o.frequency.exponentialRampToValueAtTime(30, t0 + len);
+        g.gain.setValueAtTime(vol, t0);
+        g.gain.exponentialRampToValueAtTime(0.0001, t0 + len);
+        o.connect(g); g.connect(master);
+        o.start(t0); o.stop(t0 + len + 0.05);
+      }
+
+      scream(0, dur, 1500, 0.5 * loud);
+      pierce(0, dur * 0.8, 0.16 * loud);
+      tear(0, dur, 0.5 * loud);
+      thump(0, 120, 0.7 * loud, 0.45);
+      // 心跳：尖叫尾端「砰、砰」兩下
+      thump(dur * 0.55, 70, 0.8 * loud, 0.22);
+      thump(dur * 0.55 + 0.3, 60, 0.65 * loud, 0.25);
+      if (level === 'hard') {
+        // 困難：半秒後再來一聲更尖的延遲尖叫＋撕裂
+        scream(0.55, 1.15, 1750, 0.5);
+        tear(0.55, 1.1, 0.45);
+        thump(1.5, 65, 0.7, 0.25);
+      }
+    }
+    // 被怨靈抓到：先 Jumpscare＋音效，再顯示死亡畫面
+    function triggerDeath() {
+      gameState = 'DEAD';
+      saveResult('DEAD');
+      closeAllModals();
+      const d = sessionInfo && sessionInfo.difficulty;
+      const level = d === '簡單' ? 'easy' : d === '困難' ? 'hard' : 'normal';
+      const js = document.getElementById('jumpscare');
+      js.className = 'on ' + level;
+      playScareSound(level);
+      const scareMs = level === 'hard' ? 1800 : level === 'easy' ? 800 : 1200;
+      setTimeout(function () {
+        js.className = '';
+        document.getElementById('death-screen').style.display = 'flex';
+      }, scareMs);
+    }
+
+    // 把本局的符號順序寫進筆記紙（玩家調查筆記桌時才看得到）
+    function updateClueNote() {
+      const el = document.getElementById('clue-order');
+      if (el) el.textContent = symbolOrder.length ? symbolOrder.join(' → ') : '？';
+    }
+
+    function updateHUD() {
+      const pKey = document.getElementById('pill-key');
+      const pUv = document.getElementById('pill-uv');
+      const pGhost = document.getElementById('pill-ghost');
+      const btnUv = document.getElementById('btn-uv');
+      const btnLight = document.getElementById('btn-light');
+      const banner = document.getElementById('objective-banner');
+
+      pKey.textContent = player.hasKey ? '🗝️ 鑰匙：已取得' : '🗝️ 鑰匙：未取得';
+      pKey.className = player.hasKey ? 'pill active-key' : 'pill';
+
+      pUv.textContent = player.hasUV ? (player.uvMode ? '🟣 紫光：開啟中' : '🔦 紫光：已取得(Q)') : '🔦 紫光：未取得';
+      pUv.className = player.hasUV ? 'pill active-uv' : 'pill';
+
+      btnUv.style.display = player.hasUV ? 'flex' : 'none';
+      btnUv.className = player.uvMode ? 'act-btn uv-on' : 'act-btn';
+      btnLight.className = player.flashlightOn ? 'act-btn light-on' : 'act-btn';
+
+      if (ghost.isEnraged) {
+        pGhost.textContent = '⚠️ 怨靈：憤怒暴走！';
+        pGhost.className = 'pill rage';
+        document.getElementById('rage-vignette').classList.add('on');
+      } else {
+        pGhost.textContent = ghost.trackingTimer > 0 ? '👁️ 怨靈：鎖定蹤跡！' : '怨靈：遊蕩中';
+        pGhost.className = 'pill';
+        document.getElementById('rage-vignette').classList.remove('on');
+      }
+
+      if (!player.hasKey) {
+        banner.textContent = '線索 1：尋找發光的課桌椅，解開混亂迷宮取得鑰匙';
+      } else if (!player.hasUV) {
+        banner.textContent = '線索 2：帶著鑰匙尋找「生鏽保險箱桌」取得特殊紫光';
+      } else {
+        banner.textContent = '線索 3：按 Q 開紫光照出 4 個符號密碼，再到筆記桌查看符號順序，前往右下大門逃脫';
+      }
+      updatePlayerPill();
+    }
+
+    // ==========================================
+    // 4. 混亂迷宮小遊戲 (線索一)
+    // ==========================================
+    const MAZE_SIZE = 7;
+    let mazeGrid = [];
+    let mazePlayer = { r: 0, c: 0 };
+    let mazeGoal = { r: 6, c: 6 };
+
+    function buildMaze() {
+      mazeGrid = Array.from({ length: MAZE_SIZE }, () =>
+        Array.from({ length: MAZE_SIZE }, () => ({ top: true, right: true, bottom: true, left: true, visited: false }))
+      );
+      function carve(r, c) {
+        mazeGrid[r][c].visited = true;
+        const dirs = [
+          { dr: -1, dc: 0, w: 'top', opp: 'bottom' },
+          { dr: 0, dc: 1, w: 'right', opp: 'left' },
+          { dr: 1, dc: 0, w: 'bottom', opp: 'top' },
+          { dr: 0, dc: -1, w: 'left', opp: 'right' }
+        ].sort(() => Math.random() - 0.5);
+
+        for (const d of dirs) {
+          const nr = r + d.dr;
+          const nc = c + d.dc;
+          if (nr >= 0 && nr < MAZE_SIZE && nc >= 0 && nc < MAZE_SIZE && !mazeGrid[nr][nc].visited) {
+            mazeGrid[r][c][d.w] = false;
+            mazeGrid[nr][nc][d.opp] = false;
+            carve(nr, nc);
+          }
+        }
+      }
+      carve(0, 0);
+      mazePlayer = { r: 0, c: 0 };
+      mazeGoal = { r: MAZE_SIZE - 1, c: MAZE_SIZE - 1 };
+      drawMaze();
+    }
+
+    function drawMaze() {
+      const mc = document.getElementById('mazeCanvas');
+      const mctx = mc.getContext('2d');
+      const cell = mc.width / MAZE_SIZE;
+      mctx.clearRect(0, 0, mc.width, mc.height);
+
+      mctx.strokeStyle = '#64748b';
+      mctx.lineWidth = 3;
+      for (let r = 0; r < MAZE_SIZE; r++) {
+        for (let c = 0; c < MAZE_SIZE; c++) {
+          const x = c * cell;
+          const y = r * cell;
+          const g = mazeGrid[r][c];
+          mctx.beginPath();
+          if (g.top) { mctx.moveTo(x, y); mctx.lineTo(x + cell, y); }
+          if (g.right) { mctx.moveTo(x + cell, y); mctx.lineTo(x + cell, y + cell); }
+          if (g.bottom) { mctx.moveTo(x, y + cell); mctx.lineTo(x + cell, y + cell); }
+          if (g.left) { mctx.moveTo(x, y); mctx.lineTo(x, y + cell); }
+          mctx.stroke();
+        }
+      }
+
+      mctx.font = '22px sans-serif';
+      mctx.textAlign = 'center';
+      mctx.textBaseline = 'middle';
+      mctx.fillText('🗝️', (mazeGoal.c + 0.5) * cell, (mazeGoal.r + 0.5) * cell);
+
+      mctx.fillStyle = '#34d399';
+      mctx.beginPath();
+      mctx.arc((mazePlayer.c + 0.5) * cell, (mazePlayer.r + 0.5) * cell, cell * 0.28, 0, Math.PI * 2);
+      mctx.fill();
+    }
+
+    document.getElementById('mazeCanvas').addEventListener('pointerdown', (e) => {
+      const rect = e.target.getBoundingClientRect();
+      const cell = rect.width / MAZE_SIZE;
+      const c = Math.floor((e.clientX - rect.left) / cell);
+      const r = Math.floor((e.clientY - rect.top) / cell);
+      const dr = r - mazePlayer.r;
+      const dc = c - mazePlayer.c;
+      if (Math.abs(dr) + Math.abs(dc) !== 1) return;
+
+      const g = mazeGrid[mazePlayer.r][mazePlayer.c];
+      if (dr === -1 && g.top) return;
+      if (dr === 1 && g.bottom) return;
+      if (dc === -1 && g.left) return;
+      if (dc === 1 && g.right) return;
+
+      mazePlayer.r = r;
+      mazePlayer.c = c;
+      drawMaze();
+
+      if (r === mazeGoal.r && c === mazeGoal.c) {
+        player.hasKey = true;
+        const mazeClue = clueDesks.find(cd => cd.role === 'MAZE');
+        if (mazeClue) mazeClue.solved = true;
+        updateHUD();
+        setTimeout(() => {
+          closeAllModals();
+        }, 250);
+      }
+    });
+
+    // ==========================================
+    // 5. 保險箱與大門密碼鎖互動
+    // ==========================================
+    function unlockSafe() {
+      if (!player.hasKey) return;
+      player.hasUV = true;
+      player.uvMode = true;
+      player.flashlightOn = true;
+      const safeClue = clueDesks.find(cd => cd.role === 'SAFE');
+      if (safeClue) safeClue.solved = true;
+      updateHUD();
+      closeAllModals();
+    }
+
+    function pressKey(num) {
+      if (enteredCode.length < 4) {
+        enteredCode += num;
+        document.getElementById('keypad-display').textContent = enteredCode.padEnd(4, '-');
+      }
+    }
+    function clearKey() {
+      enteredCode = '';
+      document.getElementById('keypad-display').textContent = '----';
+    }
+    function submitDoorCode() {
+      if (enteredCode === doorPasscode) {
+        closeAllModals();
+        gameState = 'WIN';
+        saveResult('WIN');
+        document.getElementById('win-screen').style.display = 'flex';
+      } else {
+        document.getElementById('keypad-display').textContent = 'ERR!';
+        setTimeout(clearKey, 500);
+      }
+    }
+
+    function closeAllModals() {
+      document.querySelectorAll('.modal-backdrop').forEach(m => m.classList.remove('open'));
+    }
+
+    // ==========================================
+    // 6. 鍵盤控制
+    // ==========================================
+    window.addEventListener('keydown', (e) => {
+      keys[e.code] = true;
+      if (gameState !== 'PLAYING') return;
+      if (e.code === 'KeyF') toggleFlashlight();
+      if (e.code === 'KeyQ') toggleUV();
+      if (e.code === 'KeyE') triggerInteract();
+      if (e.code === 'Escape') closeAllModals();
+    });
+    window.addEventListener('keyup', (e) => { keys[e.code] = false; });
+
+    function toggleFlashlight() {
+      player.flashlightOn = !player.flashlightOn;
+      updateHUD();
+    }
+    function toggleUV() {
+      if (!player.hasUV) return;
+      player.uvMode = !player.uvMode;
+      if (player.uvMode) player.flashlightOn = true;
+      updateHUD();
+    }
+
+    document.getElementById('btn-light').addEventListener('click', toggleFlashlight);
+    document.getElementById('btn-uv').addEventListener('click', toggleUV);
+    document.getElementById('btn-interact').addEventListener('click', triggerInteract);
+
+    function triggerInteract() {
+      if (!activeInteractTarget) return;
+      if (activeInteractTarget.type === 'DOOR') {
+        clearKey();
+        document.getElementById('door-modal').classList.add('open');
+      } else if (activeInteractTarget.role === 'MAZE') {
+        if (!player.hasKey) document.getElementById('maze-modal').classList.add('open');
+      } else if (activeInteractTarget.role === 'SAFE') {
+        const desc = document.getElementById('safe-desc');
+        const btn = document.getElementById('btn-open-safe');
+        if (player.hasUV) {
+          desc.textContent = '保險箱已經打開，裡面的特殊紫光濾鏡已裝備在你的手電筒上。';
+          btn.style.display = 'none';
+        } else if (player.hasKey) {
+          desc.textContent = '你手上的黃銅鑰匙正好符合鎖孔！是否立即開啟？';
+          btn.style.display = 'inline-block';
+        } else {
+          desc.textContent = '保險箱緊緊鎖著，需要一把鑰匙才能打開。';
+          btn.style.display = 'none';
+        }
+        document.getElementById('safe-modal').classList.add('open');
+      } else if (activeInteractTarget.role === 'NOTE') {
+        const noteClue = clueDesks.find(cd => cd.role === 'NOTE');
+        if (noteClue) noteClue.solved = true;
+        updateClueNote();
+        updateHUD();
+        document.getElementById('clue3-modal').classList.add('open');
+      }
+    }
+
+    // ==========================================
+    // 7. 圓形與矩形碰撞檢測
+    // ==========================================
+    function resolveCollision(entity) {
+      if (entity.x - entity.r < WALL_T) entity.x = WALL_T + entity.r;
+      if (entity.x + entity.r > MAP_W - WALL_T) entity.x = MAP_W - WALL_T - entity.r;
+      if (entity.y - entity.r < WALL_T) entity.y = WALL_T + entity.r;
+      if (entity.y + entity.r > MAP_H - WALL_T) entity.y = MAP_H - WALL_T - entity.r;
+
+      for (const box of OBSTACLES) {
+        const closestX = Math.max(box.x, Math.min(entity.x, box.x + box.w));
+        const closestY = Math.max(box.y, Math.min(entity.y, box.y + box.h));
+        const dx = entity.x - closestX;
+        const dy = entity.y - closestY;
+        const distSq = dx * dx + dy * dy;
+
+        if (distSq < entity.r * entity.r) {
+          const dist = Math.sqrt(distSq) || 0.001;
+          const overlap = entity.r - dist;
+          entity.x += (dx / dist) * overlap;
+          entity.y += (dy / dist) * overlap;
+        }
+      }
+    }
+
+    // ==========================================
+    // 8. 遊戲主迴圈更新
+    // ==========================================
+    function update(dt) {
+      if (gameState !== 'PLAYING') return;
+
+      let mx = 0;
+      let my = 0;
+      if (keys['KeyW'] || keys['ArrowUp']) my -= 1;
+      if (keys['KeyS'] || keys['ArrowDown']) my += 1;
+      if (keys['KeyA'] || keys['ArrowLeft']) mx -= 1;
+      if (keys['KeyD'] || keys['ArrowRight']) mx += 1;
+
+      const mLen = Math.hypot(mx, my);
+      if (mLen > 0) {
+        mx /= mLen;
+        my /= mLen;
+        player.x += mx * player.speed * dt;
+        player.y += my * player.speed * dt;
+        player.angle = Math.atan2(my, mx);
+        resolveCollision(player);
+      }
+
+      let litGhost = false;
+      if (player.flashlightOn) {
+        const gx = ghost.x - player.x;
+        const gy = ghost.y - player.y;
+        const gDist = Math.hypot(gx, gy);
+        const beamRange = player.uvMode ? 240 : 290;
+        const beamHalfAngle = player.uvMode ? 0.34 : 0.42;
+
+        if (gDist < beamRange) {
+          const angleToGhost = Math.atan2(gy, gx);
+          let diff = angleToGhost - player.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          if (Math.abs(diff) < beamHalfAngle) {
+            litGhost = true;
+          }
+        }
+      }
+
+      if (litGhost) {
+        if (!ghost.isEnraged) {
+          ghost.isEnraged = true;
+          updateHUD();
+        }
+        ghost.rageTimer = 2.4;
+      } else if (ghost.isEnraged) {
+        ghost.rageTimer -= dt;
+        if (ghost.rageTimer <= 0) {
+          ghost.isEnraged = false;
+          updateHUD();
+        }
+      }
+
+      ghost.senseTimer -= dt;
+      if (ghost.senseTimer <= 0) {
+        ghost.senseTimer = CONFIG.senseMin + Math.random() * (CONFIG.senseMax - CONFIG.senseMin);
+        ghost.trackingTimer = 3.2;
+        ghost.pulseRing = 1.0;
+        updateHUD();
+      }
+      if (ghost.pulseRing > 0) ghost.pulseRing = Math.max(0, ghost.pulseRing - dt * 1.4);
+
+      let gMoveX = 0;
+      let gMoveY = 0;
+
+      if (ghost.isEnraged || ghost.trackingTimer > 0) {
+        if (ghost.trackingTimer > 0) {
+          ghost.trackingTimer -= dt;
+          if (ghost.trackingTimer <= 0 && !ghost.isEnraged) updateHUD();
+        }
+        const toPx = player.x - ghost.x;
+        const toPy = player.y - ghost.y;
+        const d = Math.hypot(toPx, toPy) || 1;
+        gMoveX = toPx / d;
+        gMoveY = toPy / d;
+      } else {
+        ghost.wanderChangeTimer -= dt;
+        if (ghost.wanderChangeTimer <= 0) {
+          ghost.wanderChangeTimer = 1.5 + Math.random() * 2.0;
+          const dirs = [
+            { x: 1, y: 0 }, { x: -1, y: 0 },
+            { x: 0, y: 1 }, { x: 0, y: -1 },
+            { x: 0.7, y: 0.7 }, { x: -0.7, y: -0.7 }
+          ];
+          ghost.wanderDir = dirs[Math.floor(Math.random() * dirs.length)];
+        }
+        gMoveX = ghost.wanderDir.x;
+        gMoveY = ghost.wanderDir.y;
+      }
+
+      const curGhostSpeed = ghost.isEnraged ? ghost.rageSpeed : ghost.baseSpeed;
+      const oldGx = ghost.x;
+      const oldGy = ghost.y;
+      ghost.x += gMoveX * curGhostSpeed * dt;
+      ghost.y += gMoveY * curGhostSpeed * dt;
+      ghost.angle = Math.atan2(gMoveY, gMoveX);
+      resolveCollision(ghost);
+
+      if (!ghost.isEnraged && ghost.trackingTimer <= 0 && Math.hypot(ghost.x - oldGx, ghost.y - oldGy) < 0.4) {
+        ghost.wanderChangeTimer = 0;
+      }
+
+      const attackDist = ghost.isEnraged ? ghost.rageAttackDist : ghost.baseAttackDist;
+      if (Math.hypot(player.x - ghost.x, player.y - ghost.y) <= attackDist) {
+        triggerDeath();
+        return;
+      }
+
+      activeInteractTarget = null;
+      const btnInteract = document.getElementById('btn-interact');
+      btnInteract.classList.remove('interact-ready');
+
+      for (const cd of clueDesks) {
+        const cx = cd.desk.x + cd.desk.w / 2;
+        const cy = cd.desk.y + cd.desk.h / 2;
+        if (Math.hypot(player.x - cx, player.y - cy) < 76) {
+          activeInteractTarget = cd;
+          btnInteract.classList.add('interact-ready');
+          break;
+        }
+      }
+      if (!activeInteractTarget) {
+        const dx = EXIT_DOOR.x + EXIT_DOOR.w / 2;
+        const dy = EXIT_DOOR.y + EXIT_DOOR.h / 2;
+        if (Math.hypot(player.x - dx, player.y - dy) < 78) {
+          activeInteractTarget = { type: 'DOOR' };
+          btnInteract.classList.add('interact-ready');
+        }
+      }
+
+      const viewH = (canvas.height / canvas.width) * MAP_W;
+      const targetCamY = Math.max(0, Math.min(MAP_H - viewH, player.y - viewH * 0.52));
+      cameraY += (targetCamY - cameraY) * Math.min(1, dt * 8);
+    }
+
+    // ==========================================
+    // 9. 畫面渲染
+    // ==========================================
+    function render() {
+      const scale = canvas.width / MAP_W;
+      ctx.save();
+      ctx.scale(scale, scale);
+      ctx.translate(0, -cameraY);
+
+      if (bgLoaded) {
+        ctx.drawImage(bgImage, 0, 0, MAP_W, MAP_H);
+      } else {
+        ctx.fillStyle = '#3b4048';
+        ctx.fillRect(0, 0, MAP_W, MAP_H);
+
+        ctx.strokeStyle = 'rgba(15, 20, 28, 0.35)';
+        ctx.lineWidth = 1.5;
+        for (let x = WALL_T; x < MAP_W - WALL_T; x += 64) {
+          ctx.beginPath(); ctx.moveTo(x, WALL_T); ctx.lineTo(x, MAP_H - WALL_T); ctx.stroke();
+        }
+        for (let y = WALL_T; y < MAP_H - WALL_T; y += 64) {
+          ctx.beginPath(); ctx.moveTo(WALL_T, y); ctx.lineTo(MAP_W - WALL_T, y); ctx.stroke();
+        }
+
+        ctx.strokeStyle = 'rgba(95, 12, 16, 0.78)';
+        ctx.lineWidth = 14;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.moveTo(286, 462);
+        ctx.quadraticCurveTo(255, 610, 214, 795);
+        ctx.stroke();
+
+        ctx.fillStyle = '#181b20';
+        ctx.fillRect(0, 0, MAP_W, WALL_T);
+        ctx.fillRect(0, MAP_H - WALL_T, MAP_W, WALL_T);
+        ctx.fillRect(0, 0, WALL_T, MAP_H);
+        ctx.fillRect(MAP_W - WALL_T, 0, WALL_T, MAP_H);
+      }
+
+      // 逃生大門
+      ctx.save();
+      ctx.globalAlpha = bgLoaded ? 0.55 : 1;
+      ctx.fillStyle = '#78350f';
+      ctx.fillRect(EXIT_DOOR.x, EXIT_DOOR.y, EXIT_DOOR.w, EXIT_DOOR.h);
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(EXIT_DOOR.x, EXIT_DOOR.y, EXIT_DOOR.w, EXIT_DOOR.h);
+      ctx.fillStyle = '#fef3c7';
+      ctx.font = 'bold 12px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText('🚪 逃生大門', EXIT_DOOR.x + EXIT_DOOR.w / 2, EXIT_DOOR.y + 18);
+      ctx.restore();
+
+      // 不可穿越的課桌椅與講台
+      for (const box of OBSTACLES) {
+        ctx.save();
+        if (!bgLoaded) {
+          ctx.fillStyle = 'rgba(0,0,0,0.45)';
+          ctx.fillRect(box.x + 5, box.y + 7, box.w, box.h);
+          ctx.fillStyle = box.type === 'teacher_desk' ? '#5c4332' : '#64686e';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = '#1e293b';
+          ctx.lineWidth = 2.5;
+          ctx.strokeRect(box.x, box.y, box.w, box.h);
+        } else if (SHOW_HITBOX_OUTLINES) {
+          ctx.fillStyle = box.type === 'desk' ? 'rgba(251, 191, 36, 0.20)' : 'rgba(239, 68, 68, 0.22)';
+          ctx.fillRect(box.x, box.y, box.w, box.h);
+          ctx.strokeStyle = box.type === 'desk' ? '#fbbf24' : '#f87171';
+          ctx.lineWidth = 2;
+          ctx.strokeRect(box.x, box.y, box.w, box.h);
+          ctx.fillStyle = '#ffffff';
+          ctx.font = 'bold 10px monospace';
+          ctx.textAlign = 'left';
+          ctx.fillText(box.id, box.x + 3, box.y + 11);
+        }
+        ctx.restore();
+      }
+
+      // 標示三張隨機線索課桌
+      for (const cd of clueDesks) {
+        const cx = cd.desk.x + cd.desk.w / 2;
+        const cy = cd.desk.y + cd.desk.h / 2;
+        ctx.save();
+        ctx.strokeStyle = cd.solved ? '#34d399' : '#fbbf24';
+        ctx.lineWidth = 3;
+        ctx.strokeRect(cd.desk.x - 3, cd.desk.y - 3, cd.desk.w + 6, cd.desk.h + 6);
+        ctx.fillStyle = cd.solved ? '#a7f3d0' : '#fde047';
+        ctx.font = 'bold 12px sans-serif';
+        ctx.textAlign = 'center';
+        const tag = cd.role === 'MAZE' ? '🧩 線索桌' : (cd.role === 'SAFE' ? '🔐 保險箱' : '📝 筆記桌');
+        ctx.fillText(tag, cx, cd.desk.y - 8);
+        ctx.restore();
+      }
+
+      // 特殊紫光專屬隱藏密碼
+      if (player.flashlightOn && player.uvMode) {
+        for (const hd of hiddenDigits) {
+          const dist = Math.hypot(hd.x - player.x, hd.y - player.y);
+          let diff = Math.atan2(hd.y - player.y, hd.x - player.x) - player.angle;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+
+          if (dist < 245 && Math.abs(diff) < 0.38) {
+            ctx.save();
+            ctx.shadowColor = '#d946ef';
+            ctx.shadowBlur = 14;
+            ctx.fillStyle = '#f5d0fe';
+            ctx.font = 'bold 24px monospace';
+            ctx.textAlign = 'center';
+            ctx.fillText(`${hd.symbol}:${hd.digit}`, hd.x, hd.y);
+            ctx.restore();
+          }
+        }
+      }
+
+      // 繪製生還者：一個小小的人（頭＋制服身體＋雙腳，面向移動方向）
+      ctx.save();
+      ctx.translate(player.x, player.y);
+      ctx.rotate(player.angle);
+      // 雙腳
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(-11, -7, 6, 5);
+      ctx.fillRect(-11, 2, 6, 5);
+      // 制服身體
+      ctx.fillStyle = '#1e3a8a';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 9, 8, 0, 0, Math.PI * 2);
+      ctx.fill();
+      // 書包帶
+      ctx.strokeStyle = '#fbbf24';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(-6, -8); ctx.lineTo(6, 8); ctx.stroke();
+      // 頭（面向前方）
+      ctx.fillStyle = '#f5c99b';
+      ctx.beginPath(); ctx.arc(11, 0, 6.5, 0, Math.PI * 2); ctx.fill();
+      // 頭髮
+      ctx.fillStyle = '#111827';
+      ctx.beginPath(); ctx.arc(9, -1, 6.5, Math.PI * 0.6, Math.PI * 1.6); ctx.fill();
+      // 手電筒
+      ctx.fillStyle = '#475569';
+      ctx.fillRect(15, -2, 6, 4);
+      ctx.restore();
+
+      // 繪製怨靈
+      ctx.save();
+      ctx.translate(ghost.x, ghost.y);
+
+      if (ghost.pulseRing > 0) {
+        ctx.strokeStyle = `rgba(239, 68, 68, ${ghost.pulseRing})`;
+        ctx.lineWidth = 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, (1.1 - ghost.pulseRing) * 95, 0, Math.PI * 2);
+        ctx.stroke();
+      }
+
+      if (ghost.isEnraged) {
+        ctx.fillStyle = 'rgba(220, 38, 38, 0.22)';
+        ctx.beginPath();
+        ctx.arc(0, 0, ghost.rageAttackDist, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      ctx.fillStyle = ghost.isEnraged ? '#991b1b' : '#7f1d1d';
+      ctx.beginPath();
+      ctx.ellipse(0, 2, 15, 19, 0, 0, Math.PI * 2);
+      ctx.fill();
+
+      ctx.fillStyle = '#09090b';
+      ctx.beginPath(); ctx.arc(0, -2, 13, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#e5e7eb';
+      ctx.beginPath(); ctx.arc(0, 1, 9, 0, Math.PI * 2); ctx.fill();
+
+      ctx.fillStyle = ghost.isEnraged ? '#ff0000' : '#dc2626';
+      ctx.beginPath();
+      ctx.arc(-3.5, -1, 2.2, 0, Math.PI * 2);
+      ctx.arc(3.5, -1, 2.2, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = '#991b1b';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.arc(0, 3, 5, 0.1 * Math.PI, 0.9 * Math.PI);
+      ctx.stroke();
+      ctx.restore();
+
+      // 黑暗視野遮罩與手電筒光錐（已修：重用全域 darknessCanvas，每幀先 clearRect）
+      ensureDarknessCanvas();
+      dctx.clearRect(0, 0, MAP_W, MAP_H);
+      dctx.globalCompositeOperation = 'source-over';
+      dctx.fillStyle = 'rgba(3, 4, 8, 0.92)';
+      dctx.fillRect(0, 0, MAP_W, MAP_H);
+
+      dctx.globalCompositeOperation = 'destination-out';
+      const ambientGrad = dctx.createRadialGradient(player.x, player.y, 12, player.x, player.y, 58);
+      ambientGrad.addColorStop(0, 'rgba(0,0,0,1)');
+      ambientGrad.addColorStop(1, 'rgba(0,0,0,0)');
+      dctx.fillStyle = ambientGrad;
+      dctx.beginPath();
+      dctx.arc(player.x, player.y, 58, 0, Math.PI * 2);
+      dctx.fill();
+
+      if (player.flashlightOn) {
+        const range = player.uvMode ? 245 : 295;
+        const spread = player.uvMode ? 0.36 : 0.44;
+        const beamGrad = dctx.createRadialGradient(player.x, player.y, 10, player.x, player.y, range);
+        beamGrad.addColorStop(0, 'rgba(0,0,0,1)');
+        beamGrad.addColorStop(0.85, 'rgba(0,0,0,0.85)');
+        beamGrad.addColorStop(1, 'rgba(0,0,0,0)');
+        dctx.fillStyle = beamGrad;
+        dctx.beginPath();
+        dctx.moveTo(player.x, player.y);
+        dctx.arc(player.x, player.y, range, player.angle - spread, player.angle + spread);
+        dctx.closePath();
+        dctx.fill();
+      }
+
+      ctx.drawImage(darknessCanvas, 0, 0);
+
+      if (player.flashlightOn && player.uvMode) {
+        ctx.save();
+        ctx.fillStyle = 'rgba(168, 85, 247, 0.26)';
+        ctx.beginPath();
+        ctx.moveTo(player.x, player.y);
+        ctx.arc(player.x, player.y, 245, player.angle - 0.36, player.angle + 0.36);
+        ctx.closePath();
+        ctx.fill();
+        ctx.restore();
+      }
+
+      ctx.restore();
+    }
+
+    // 已修：原本檔案底部 gameLoop 定義了兩次，只留一個
+    function gameLoop(timestamp) {
+      const dt = Math.min(0.05, (timestamp - lastTime) / 1000);
+      lastTime = timestamp;
+      update(dt);
+      render();
+      requestAnimationFrame(gameLoop);
+    }
+
+    // ==========================================
+    // 10. 畫布點兩下抓座標小工具（已修：正式版關閉）
+    // ==========================================
+    const PICK_MODE = false;
+    let pickStart = null;
+    let pickedBoxes = [];
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!PICK_MODE || gameState !== 'PLAYING') return;
+      const rect = canvas.getBoundingClientRect();
+      const scale = canvas.width / MAP_W;
+      const mapX = (e.clientX - rect.left) / scale;
+      const mapY = (e.clientY - rect.top) / scale + cameraY;
+
+      if (!pickStart) {
+        pickStart = { x: Math.round(mapX), y: Math.round(mapY) };
+      } else {
+        const x1 = Math.min(pickStart.x, Math.round(mapX));
+        const y1 = Math.min(pickStart.y, Math.round(mapY));
+        const x2 = Math.max(pickStart.x, Math.round(mapX));
+        const y2 = Math.max(pickStart.y, Math.round(mapY));
+        const box = {
+          id: `custom_${pickedBoxes.length + 1}`,
+          x: x1,
+          y: y1,
+          w: Math.max(10, x2 - x1),
+          h: Math.max(10, y2 - y1),
+          type: 'desk'
+        };
+        pickedBoxes.push(box);
+        pickStart = null;
+
+        const codeLine = `{ id: '${box.id}', x: ${box.x}, y: ${box.y}, w: ${box.w}, h: ${box.h}, type: '${box.type}' },`;
+        console.log(codeLine);
+        if (navigator.clipboard) {
+          navigator.clipboard.writeText(codeLine).catch(() => {});
+        }
+        alert('已抓到座標（已嘗試複製到剪貼簿）：\n' + codeLine);
+      }
+    });
+
+    // 頁面載入：先驗證登入，再畫一幀靜態畫面（開始畫面蓋在上面）
+    checkSessionOnLoad();
+    initRound();
+    render();
+  </script>
+</body>
+</html>
